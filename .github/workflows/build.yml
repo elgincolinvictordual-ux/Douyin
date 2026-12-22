@@ -1,0 +1,44 @@
+name: Build from zip
+
+on:
+  workflow_dispatch:
+  push:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Unzip the project
+        run: |
+          ZIP=$(ls *.zip | head -1)
+          echo "Using $ZIP"
+          mkdir src
+          unzip -q "$ZIP" -d src
+          chmod +x src/gradlew
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Build patches
+        working-directory: src
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_ACTOR: ${{ github.actor }}
+        run: ./gradlew :patches:buildAndroid --no-daemon
+
+      - name: Upload patches file
+        uses: actions/upload-artifact@v4
+        with:
+          name: douyin-translate-patches
+          path: src/patches/build/libs/patches-*.mpp
+          if-no-files-found: error
+          
